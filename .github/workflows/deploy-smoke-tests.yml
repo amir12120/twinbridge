@@ -54,20 +54,24 @@ jobs:
           cd /tmp/pkg
           sha256sum twinbridge-1.0.1.tar.gz > twinbridge-1.0.1.tar.gz.sha256
 
-      - name: Serve the package
-        run: |
-          cd /tmp/pkg
-          nohup python3 -m http.server 8899 >/tmp/http.log 2>&1 &
-          sleep 1
-          curl -fsS -o /dev/null http://127.0.0.1:8899/twinbridge-1.0.1.tar.gz.sha256
-
       - name: Run the installer for an entry node
         run: |
-          sudo TB_PACKAGE_URL=http://127.0.0.1:8899/twinbridge-1.0.1.tar.gz \
+          set -eux
+          cd /tmp/pkg
+          python3 -m http.server 8899 --bind 127.0.0.1 >/tmp/http.log 2>&1 &
+          SERVER=$!
+          for _try in $(seq 1 20); do
+            curl -fsS -o /dev/null http://127.0.0.1:8899/twinbridge-1.0.1.tar.gz.sha256 && break
+            sleep 0.5
+          done
+          cat /tmp/http.log || true
+          cd "$GITHUB_WORKSPACE"
+          sudo env TB_PACKAGE_URL=http://127.0.0.1:8899/twinbridge-1.0.1.tar.gz \
             TB_PREFIX=/tmp/tb-install bash install.sh \
             --role entry --node-id 1 --ports 443,8443 \
             --advertise 203.0.113.9 --peer 203.0.113.10 --split 60 \
             --tunnel-port 7443 --no-service
+          kill "$SERVER" || true
 
       - name: Check the installed files and the commands
         run: |
