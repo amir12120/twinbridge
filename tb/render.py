@@ -165,17 +165,33 @@ def gate_ruleset(cfg, decisions):
         "\t\ttype nat hook prerouting priority dstnat; policy accept;",
         '\t\tiif "lo" return',
     ]
-    chains = []
+    # Each rule keeps the transport protocol match and the DNAT target in the
+    # same rule. nft needs that match to map the target port.
     for (public, proto), entry in sorted(decisions.items()):
         if not entry.get("own") and not entry.get("peer"):
             continue
+        percent = int(entry.get("percent", 100))
+        own_port = int(entry["own_port"])
+        peer_port = int(entry["peer_port"])
         for fam in families:
-            chain = "tb_%d_%s_%d" % (public, proto, fam)
-            lines.append(
-                "\t\tmeta nfproto ipv%d %s dport %d jump %s"
-                % (fam, proto, public, chain)
-            )
-            chains.append((chain, fam, proto, entry))
+            target = "dnat ip to" if fam == 4 else "dnat ip6 to"
+            own_host = _host("127.0.0.1" if fam == 4 else "::1", fam)
+            peer_addr = peers.get(fam, "")
+            peer_host = _host(peer_addr, fam) if peer_addr else ""
+            own_rule = "%s %s:%d" % (target, own_host, own_port)
+            peer_rule = "%s %s:%d" % (target, peer_host, peer_port) if peer_host else ""
+            has_own = bool(entry.get("own"))
+            has_peer = bool(entry.get("peer")) and bool(peer_rule)
+            match = "\t\tmeta nfproto ipv%d %s dport %d" % (fam, proto, public)
+            if has_own and has_peer and 0 < percent < 100:
+                lines.append("%s numgen random mod 100 < %d %s" % (match, percent, own_rule))
+                lines.append("%s %s" % (match, peer_rule))
+            elif has_own and has_peer:
+                lines.append("%s %s" % (match, own_rule if percent >= 100 else peer_rule))
+            elif has_own:
+                lines.append("%s %s" % (match, own_rule))
+            elif has_peer:
+                lines.append("%s %s" % (match, peer_rule))
     lines.append("\t}")
     lines.append("")
 
@@ -230,35 +246,6 @@ def gate_ruleset(cfg, decisions):
             "\t\tmeta nfproto ipv%d tcp dport %d drop" % (fam, config_mod.health_port(cfg))
         )
     lines.extend(["\t}", ""])
-
-    for chain, fam, proto, entry in chains:
-        dnat = "dnat ip to" if fam == 4 else "dnat ip6 to"
-        own_target = _host("127.0.0.1" if fam == 4 else "::1", fam)
-        peer_addr = peers.get(fam)
-        peer_target = _host(peer_addr, fam) if peer_addr else ""
-        own_port = int(entry["own_port"])
-        peer_port = int(entry["peer_port"])
-        percent = int(entry.get("percent", 100))
-        has_own = bool(entry.get("own"))
-        has_peer = bool(entry.get("peer")) and bool(peer_target)
-        lines.append("\tchain %s {" % chain)
-        if has_own and has_peer and 0 < percent < 100:
-            lines.append(
-                "\t\tnumgen random mod 100 < %d %s %s:%d"
-                % (percent, dnat, own_target, own_port)
-            )
-            lines.append("\t\t%s %s:%d" % (dnat, peer_target, peer_port))
-        elif has_own and has_peer and percent >= 100:
-            lines.append("\t\t%s %s:%d" % (dnat, own_target, own_port))
-        elif has_own and has_peer:
-            lines.append("\t\t%s %s:%d" % (dnat, peer_target, peer_port))
-        elif has_own:
-            lines.append("\t\t%s %s:%d" % (dnat, own_target, own_port))
-        elif has_peer:
-            lines.append("\t\t%s %s:%d" % (dnat, peer_target, peer_port))
-        else:
-            lines.append("\t\treturn")
-        lines.extend(["\t}", ""])
 
     lines.extend(["}", ""])
     return "\n".join(lines)

@@ -144,7 +144,10 @@ class GateTests(unittest.TestCase):
     def test_udp_rule_exists(self):
         cfg = entry_config()
         text = render.gate_ruleset(cfg, decisions(cfg))
-        self.assertIn("udp dport 443 jump tb_443_udp_4", text)
+        self.assertIn(
+            "meta nfproto ipv4 udp dport 443 numgen random mod 100 < 60 dnat ip to 127.0.0.1:20001",
+            text,
+        )
 
     def test_own_only_when_peer_is_down(self):
         cfg = entry_config()
@@ -163,7 +166,7 @@ class GateTests(unittest.TestCase):
         cfg = entry_config()
         text = render.gate_ruleset(cfg, decisions(cfg, own=False, peer=False))
         self.assertNotIn("dnat ip", text)
-        self.assertNotIn(" jump tb_", text)
+        self.assertNotIn("handle", text)
 
     def test_percent_100_uses_own_only(self):
         cfg = entry_config(percent=100)
@@ -182,6 +185,12 @@ class GateTests(unittest.TestCase):
         text = render.gate_ruleset(cfg, decisions(cfg, own=True, peer=False))
         self.assertIn("dnat ip to 127.0.0.1:20000", text)
         self.assertNotIn("numgen", text)
+
+    def test_no_jump_chains(self):
+        cfg = entry_config()
+        text = render.gate_ruleset(cfg, decisions(cfg))
+        self.assertNotIn("jump", text)
+        self.assertNotIn("ip6 to :", text)
 
     def test_internal_ports_are_protected(self):
         cfg = entry_config()
