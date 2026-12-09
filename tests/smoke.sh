@@ -19,6 +19,12 @@ trap cleanup EXIT
 log() { printf '== %s\n' "$*"; }
 fail() {
   printf 'SMOKE FAILED: %s\n' "$*" >&2
+  for file in "$WORK"/*.out "$WORK"/*.setup; do
+    if [ -f "$file" ]; then
+      printf -- '--- %s\n' "$file"
+      tail -n 30 "$file"
+    fi
+  done
   exit 1
 }
 

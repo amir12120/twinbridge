@@ -161,7 +161,7 @@ def gate_ruleset(cfg, decisions):
         "# TwinBridge gate. Generated file - use: sudo amir",
         "flush table inet twinbridge",
         "table inet twinbridge {",
-        "\tchain dnat {",
+        "\tchain tb_dnat {",
         "\t\ttype nat hook prerouting priority dstnat; policy accept;",
         '\t\tiif "lo" return',
     ]
