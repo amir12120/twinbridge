@@ -145,8 +145,9 @@ class EntrySetupTests(CliBase):
             self.setup_entry(ports="443,20500")
 
     def test_missing_address(self):
-        with self.assertRaises(SystemExit):
-            self.setup_entry(advertise="")
+        with mock.patch.object(cli, "detect_addr", return_value=""):
+            with self.assertRaises(SystemExit):
+                self.setup_entry(advertise="")
 
     def test_split_out_of_range(self):
         with self.assertRaises(SystemExit):
