@@ -95,8 +95,9 @@ jobs:
           print("status ok:", data)
           PY
           sudo /usr/local/bin/amir ports 2053,8443 >/dev/null
-          sudo grep -q "remotePort = 20000" /etc/twinbridge/frps.toml
-          sudo /usr/local/bin/amir join-string | grep -q "^tb://"
+          sudo /usr/local/bin/amir status --json | python3 -c \
+            'import json,sys; d=json.load(sys.stdin); assert [p["public"] for p in d["ports"]] == [2053, 2053, 8443, 8443], d'
+          sudo /usr/local/bin/amir join-string | sudo grep -q "^tb://"
           sudo /usr/local/bin/amir split 40 >/dev/null
           sudo /usr/local/bin/amir render gate | grep -q "dport 2053"
 
