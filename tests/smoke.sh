@@ -237,10 +237,10 @@ PY
 }
 
 log "check UDP through entry node 1"
-check_udp 127.0.0.2 20001 || fail "UDP through node 1"
+check_udp 127.0.0.2 20003 || fail "UDP through node 1"
 
 log "check UDP through entry node 2"
-check_udp 127.0.0.3 21001 || fail "UDP through node 2"
+check_udp 127.0.0.3 21003 || fail "UDP through node 2"
 
 log "stop the node 1 client and confirm its path closes"
 kill "$N1" 2>/dev/null || true
