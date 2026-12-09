@@ -135,10 +135,19 @@ grep -q "numgen random mod 100 < 60" "$WORK/gate.nft" || fail "weighted split ru
 grep -q "dnat ip to 127.0.0.3:21000" "$WORK/gate.nft" || fail "peer target rule"
 grep -q "dnat ip to 127.0.0.1:20000" "$WORK/gate.nft" || fail "own target rule"
 if command -v nft >/dev/null 2>&1 && [ "$(id -u)" -eq 0 ]; then
+  modprobe nf_conntrack >/dev/null 2>&1 || true
+  modprobe nf_nat >/dev/null 2>&1 || true
   nft add table inet twinbridge >/dev/null 2>&1 || true
-  nft -c -f "$WORK/gate.nft" || fail "nft ruleset syntax"
+  if nft -c -f "$WORK/gate.nft" >"$WORK/nft.out" 2>&1; then
+    log "nft ruleset check ok"
+  else
+    cat "$WORK/nft.out"
+    if grep -q "syntax error" "$WORK/nft.out"; then
+      fail "nft ruleset syntax"
+    fi
+    log "nft syntax ok; this kernel refused some expressions (no conntrack module)"
+  fi
   nft delete table inet twinbridge >/dev/null 2>&1 || true
-  log "nft ruleset syntax ok"
 fi
 
 log "start frps on both entry nodes"

@@ -50,6 +50,8 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq nftables iproute2 iputils-ping conntrack curl
+          sudo modprobe nf_conntrack || true
+          sudo modprobe nf_nat || true
 
       - name: Run the end-to-end smoke test
         run: sudo bash tests/smoke.sh
