@@ -77,10 +77,24 @@ class FrpsTests(unittest.TestCase):
 
     def test_core_fields(self):
         self.assertIn("bindPort = 7100", self.text)
-        self.assertIn("kcpBindPort = 7100", self.text)
-        self.assertIn("quicBindPort = 7100", self.text)
+        self.assertNotIn("kcpBindPort", self.text)
+        self.assertNotIn("quicBindPort", self.text)
         self.assertIn("allowPorts = [{ start = 20000, end = 21999 }]", self.text)
         self.assertIn("udpPacketSize = 1400", self.text)
+
+    def test_kcp_listener(self):
+        cfg = entry_config()
+        cfg["protocol"] = "kcp"
+        text = render.frps_config(cfg)
+        self.assertIn("kcpBindPort = 7100", text)
+        self.assertNotIn("quicBindPort", text)
+
+    def test_quic_listener(self):
+        cfg = entry_config()
+        cfg["protocol"] = "quic"
+        text = render.frps_config(cfg)
+        self.assertIn("quicBindPort = 7100", text)
+        self.assertNotIn("kcpBindPort", text)
 
     def test_tls_and_token(self):
         self.assertIn("transport.tls.force = true", self.text)

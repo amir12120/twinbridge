@@ -37,11 +37,17 @@ def frps_config(cfg):
         ),
         "udpPacketSize = %d" % int(cfg.get("udp_packet_size", 1400)),
         "",
-        "# Keep the other listeners on the same port number so a protocol",
-        "# change needs no edit on this side.",
-        "kcpBindPort = %d" % port,
-        "quicBindPort = %d" % port,
-        "",
+        "# One listener per transport. KCP and QUIC both need the UDP port, so",
+        "# only the selected protocol opens a second listener.",
+    ]
+    protocol = cfg.get("protocol", "tcp")
+    if protocol == "kcp":
+        lines.append("kcpBindPort = %d" % port)
+    elif protocol == "quic":
+        lines.append("quicBindPort = %d" % port)
+    lines.extend(
+        [
+            "",
         "transport.tcpMux = true",
         "transport.tcpMuxKeepaliveInterval = 10",
         "transport.tcpKeepalive = 30",
@@ -59,11 +65,12 @@ def frps_config(cfg):
         'webServer.user = "twinbridge"',
         "webServer.password = %s" % _q(cfg.get("api_password", "")),
         "",
-        "log.to = %s" % _q(str(util.LOGS / "frps.log")),
-        'log.level = "info"',
-        "log.maxDays = 7",
-        "",
-    ]
+            "log.to = %s" % _q(str(util.LOGS / "frps.log")),
+            'log.level = "info"',
+            "log.maxDays = 7",
+            "",
+        ]
+    )
     return "\n".join(lines)
 
 
