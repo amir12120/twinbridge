@@ -224,14 +224,14 @@ def gate_ruleset(cfg, decisions, mss=True):
             "\tchain input {",
             "\t\ttype filter hook input priority filter; policy accept;",
             '\t\tiif "lo" accept',
-            "\t\tmeta nfproto ipv4 ip daddr 127.0.0.1 accept",
+            "\t\tmeta nfproto ipv4 ip daddr 127.0.0.0/8 accept",
             "\t\tmeta nfproto ipv6 ip6 daddr ::1 accept",
         ]
     )
     for fam in families:
         peer = peers.get(fam)
         keyword = "ip" if fam == 4 else "ip6"
-        loopback = "127.0.0.1" if fam == 4 else "::1"
+        loopback = "127.0.0.0/8" if fam == 4 else "::1"
         if peer:
             lines.append(
                 "\t\tmeta nfproto ipv%d %s saddr %s tcp dport %s accept"

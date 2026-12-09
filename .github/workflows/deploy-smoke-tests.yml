@@ -76,7 +76,7 @@ jobs:
           test -x /tmp/tb-install/bin/frpc
           test -f /tmp/tb-install/tb/cli.py
           test -x /usr/local/bin/amir
-          test -f /etc/twinbridge/frps.toml
+          sudo test -f /etc/twinbridge/frps.toml
           sudo /usr/local/bin/amir status --json > /tmp/status.json
           python3 - <<'PY'
           import json
@@ -89,7 +89,7 @@ jobs:
           print("status ok:", data)
           PY
           sudo /usr/local/bin/amir ports 2053,8443 >/dev/null
-          grep -q "remotePort = 20000" /etc/twinbridge/frps.toml
+          sudo grep -q "remotePort = 20000" /etc/twinbridge/frps.toml
           sudo /usr/local/bin/amir join-string | grep -q "^tb://"
           sudo /usr/local/bin/amir split 40 >/dev/null
           sudo /usr/local/bin/amir render gate | grep -q "dport 2053"
