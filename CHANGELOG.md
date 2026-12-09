@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.0.1 - 2026-12-09
+
+Fixes from a full review of the first release.
+
+* The traffic gate now accepts DNATed traffic with a loopback destination address rule instead of a conntrack rule, which some kernels reject.
+* The gate keeps working when the kernel does not support the MSS clamp chain: the ruleset is applied again without it.
+* The one-line installer gives the setup questions the terminal, so `curl | sudo bash` can be answered.
+* A new `TB_PACKAGE_URL` variable lets you install a package from any URL (used by the install test).
+* Ports inside the internal tunnel range 20000-21999 are rejected with a clear message.
+* A loop or a duplicate in the port list is reported instead of a traceback.
+* A backup file that is not a TwinBridge archive is reported instead of a traceback.
+* Removing a node also removes its relay client configuration.
+* `amir join` reports the node it added, not the last node in the list.
+* The tunnel certificate is only replaced when it has less than 7 days left, so existing join strings keep working.
+* Clear messages for a missing terminal and for a closed input stream.
+* New command line tests (29) and an install flow test in CI.
+* The smoke test now loads the gate in a network namespace and sends real traffic through the own path and the peer path.
+
 ## 1.0.0 - 2026-12-09
 
 First release.

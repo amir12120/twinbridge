@@ -160,7 +160,7 @@ def _families(cfg):
     return [4, 6]
 
 
-def gate_ruleset(cfg, decisions):
+def gate_ruleset(cfg, decisions, mss=True):
     """Build the nftables ruleset for weighted split and peer failover."""
     peers = _peer_addrs(cfg)
     families = _families(cfg)
@@ -203,7 +203,7 @@ def gate_ruleset(cfg, decisions):
     lines.append("")
 
     tcp_ports = sorted({public for (public, proto) in decisions if proto == "tcp"})
-    if tcp_ports and families:
+    if mss and tcp_ports and families:
         lines.extend(
             [
                 "\tchain mss {",
@@ -224,13 +224,15 @@ def gate_ruleset(cfg, decisions):
             "\tchain input {",
             "\t\ttype filter hook input priority filter; policy accept;",
             '\t\tiif "lo" accept',
-            "\t\tct status dnat accept",
+            "\t\tmeta nfproto ipv4 ip daddr 127.0.0.1 accept",
+            "\t\tmeta nfproto ipv6 ip6 daddr ::1 accept",
         ]
     )
     for fam in families:
         peer = peers.get(fam)
+        keyword = "ip" if fam == 4 else "ip6"
+        loopback = "127.0.0.1" if fam == 4 else "::1"
         if peer:
-            keyword = "ip" if fam == 4 else "ip6"
             lines.append(
                 "\t\tmeta nfproto ipv%d %s saddr %s tcp dport %s accept"
                 % (fam, keyword, peer, internal)
@@ -243,14 +245,19 @@ def gate_ruleset(cfg, decisions):
                 "\t\tmeta nfproto ipv%d %s saddr %s tcp dport %d accept"
                 % (fam, keyword, peer, config_mod.health_port(cfg))
             )
+        # Gate traffic is DNATed to the loopback address, so only traffic for
+        # other addresses is dropped here.
         lines.append(
-            "\t\tmeta nfproto ipv%d tcp dport %s drop" % (fam, internal)
+            "\t\tmeta nfproto ipv%d %s daddr != %s tcp dport %s drop"
+            % (fam, keyword, loopback, internal)
         )
         lines.append(
-            "\t\tmeta nfproto ipv%d udp dport %s drop" % (fam, internal)
+            "\t\tmeta nfproto ipv%d %s daddr != %s udp dport %s drop"
+            % (fam, keyword, loopback, internal)
         )
         lines.append(
-            "\t\tmeta nfproto ipv%d tcp dport %d drop" % (fam, config_mod.health_port(cfg))
+            "\t\tmeta nfproto ipv%d %s daddr != %s tcp dport %d drop"
+            % (fam, keyword, loopback, config_mod.health_port(cfg))
         )
     lines.extend(["\t}", ""])
 

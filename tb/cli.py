@@ -29,7 +29,13 @@ def ask(text, default=""):
     suffix = " [%s]" % default if default else ""
     try:
         value = input("%s%s: " % (text, suffix)).strip()
-    except (EOFError, KeyboardInterrupt):
+    except EOFError:
+        print()
+        util.die(
+            "No input is available. Open a terminal, or use the command options. "
+            "See: sudo amir setup --help"
+        )
+    except KeyboardInterrupt:
         print()
         raise SystemExit(1)
     return value or default
@@ -155,8 +161,6 @@ def _setup_entry(cfg, args, interactive):
         cfg["family"] = str(args.family)
     elif interactive:
         cfg["family"] = ask_choice("Address family", config_mod.FAMILIES, cfg.get("family", "auto"))
-    if not config_mod.validate(cfg):
-        pass
 
     ports_text = args.ports
     if not ports_text and interactive:
@@ -164,7 +168,10 @@ def _setup_entry(cfg, args, interactive):
         ports_text = ask("Public ports to tunnel, comma separated (443,8443)", default_ports)
     if not ports_text:
         util.die("Give the ports to tunnel with --ports, for example: --ports 443,8443")
-    cfg["ports"] = config_mod.parse_ports(ports_text)
+    try:
+        cfg["ports"] = config_mod.parse_ports(ports_text)
+    except config_mod.ConfigError as exc:
+        util.die(str(exc))
 
     peer = args.peer
     if peer is None and interactive:
@@ -267,9 +274,17 @@ def _setup_relay(cfg, args, interactive):
         try:
             data = config_mod.read_join(text)
             cfg = config_mod.add_node(cfg, data, args.ports, getattr(args, "family", None))
+            node = config_mod.node_by_id(cfg, data["node"])
+            print(
+                "  added node %d at %s (tunnel ipv%s)"
+                % (
+                    int(node["id"]),
+                    _hostport(config_mod.node_addr(node), node["port"]),
+                    node.get("family", "4"),
+                )
+            )
         except config_mod.ConfigError as exc:
             util.die(str(exc))
-        print("  added %s" % _node_summary(data))
     problems = config_mod.validate(cfg) if cfg.get("ports") else []
     if problems:
         util.die("; ".join(problems))
@@ -296,6 +311,11 @@ def cmd_setup(args):
     role = args.role or cfg.get("role")
     interactive = not args.role
     if not role:
+        if not sys.stdin.isatty():
+            util.die(
+                "No terminal for the questions. Add the options, for example: "
+                "sudo amir setup --role entry --node-id 1 --ports 443 --advertise 203.0.113.9"
+            )
         print("TwinBridge %s setup" % __version__)
         print("Which server is this?")
         print("  1) Entry node (Iran server that users connect to)")
@@ -577,8 +597,15 @@ def cmd_join(args):
     except config_mod.ConfigError as exc:
         util.die(str(exc))
     reload(cfg)
-    print("Added %s" % _node_summary(data))
-    print("Tunnel address family: ipv%s" % cfg["nodes"][-1].get("family", "4"))
+    node = config_mod.node_by_id(cfg, data["node"])
+    print(
+        "Added node %d at %s (tunnel ipv%s)"
+        % (
+            int(node["id"]),
+            _hostport(config_mod.node_addr(node), node["port"]),
+            node.get("family", "4"),
+        )
+    )
     print("Ports: %s" % config_mod.format_ports(cfg["ports"]))
     return 0
 
@@ -592,10 +619,14 @@ def cmd_nodes(args):
         if not node:
             util.die("Node %s is not configured." % args.remove)
         cfg["nodes"] = [item for item in cfg["nodes"] if int(item["id"]) != int(args.remove)]
-        try:
-            (util.TLS_DIR / ("node-%d.pem" % int(args.remove))).unlink()
-        except OSError:
-            pass
+        for path in (
+            util.TLS_DIR / ("node-%d.pem" % int(args.remove)),
+            util.ETC / ("frpc-n%d.toml" % int(args.remove)),
+        ):
+            try:
+                path.unlink()
+            except OSError:
+                pass
         reload(cfg)
         print("Node %s removed." % args.remove)
         return 0
@@ -708,8 +739,11 @@ def cmd_restore(args):
     if not source.is_file():
         util.die("Backup file not found: %s" % source)
     with tempfile.TemporaryDirectory() as tmp:
-        with tarfile.open(str(source), "r:gz") as archive:
-            archive.extractall(tmp)
+        try:
+            with tarfile.open(str(source), "r:gz") as archive:
+                archive.extractall(tmp)
+        except (tarfile.TarError, OSError, EOFError):
+            util.die("This file is not a valid TwinBridge backup: %s" % source)
         restored = Path(tmp) / "twinbridge" / "config.json"
         if not restored.is_file():
             util.die("This file does not contain a TwinBridge configuration.")
@@ -845,6 +879,8 @@ def _menu_ports(cfg):
 
 
 def menu():
+    if not util.is_root():
+        print("TwinBridge needs root for most actions. Start the menu with: sudo amir")
     while True:
         cfg = config_mod.load()
         print("")

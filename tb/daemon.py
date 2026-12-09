@@ -166,8 +166,10 @@ def relay(cfg):
     nodes = cfg.get("nodes", [])
     if not nodes:
         util.warn("no entry nodes yet. Add one with: sudo amir join 'tb://...'")
-    for path in render.write_relay(cfg):
-        node_id = int(str(path).split("-n")[-1].split(".")[0])
+    render.write_relay(cfg)
+    for node in nodes:
+        node_id = int(node["id"])
+        path = util.ETC / ("frpc-n%d.toml" % node_id)
         children.append(
             Child(
                 "frpc-n%d" % node_id,

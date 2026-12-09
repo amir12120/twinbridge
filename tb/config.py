@@ -249,10 +249,16 @@ def validate(cfg):
         public_values = [int(item["public"]) for item in ports]
         if len(set(public_values)) != len(public_values):
             problems.append("duplicate public ports")
-        hidden = set([port, HEALTH_PORT, FRPS_API_PORT])
+        hidden = set([port, health_port(cfg), api_port(cfg)])
+        low = PORTS_BASE[1]
+        high = PORTS_BASE[2] + PORT_BAND - 1
         for value in public_values:
             if value in hidden:
                 problems.append("port %d is used by TwinBridge itself" % value)
+            if low <= value <= high:
+                problems.append(
+                    "port %d is inside the internal tunnel range %d-%d" % (value, low, high)
+                )
     except (TypeError, ValueError, KeyError):
         problems.append("ports are malformed")
     percent = int(cfg.get("split", {}).get("self_percent", 0))

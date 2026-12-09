@@ -3,9 +3,10 @@
 set -euo pipefail
 
 REPO="${TB_REPO:-amir12120/twinbridge}"
-VERSION="${TB_VERSION:-v1.0.0}"
+VERSION="${TB_VERSION:-v1.0.1}"
 FRP_VERSION="${TB_FRP_VERSION:-0.72.0}"
 PREFIX="${TB_PREFIX:-/opt/twinbridge}"
+PACKAGE_URL="${TB_PACKAGE_URL:-}"
 
 say() { printf '%s\n' "$*"; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
@@ -61,8 +62,15 @@ frp_dir="$tmp/frp_${FRP_VERSION}_linux_${FRP_ARCH}"
 say "Step 3/5: TwinBridge package"
 ver="${VERSION#v}"
 asset="twinbridge-${ver}.tar.gz"
-base="https://github.com/${REPO}/releases/download/${VERSION}"
-curl -fsSL --retry 3 -o "$tmp/$asset" "$base/$asset"
+if [ -n "$PACKAGE_URL" ]; then
+  base="${PACKAGE_URL%/*}"
+  asset="${PACKAGE_URL##*/}"
+  say "  using $PACKAGE_URL"
+  curl -fsSL --retry 3 -o "$tmp/$asset" "$PACKAGE_URL"
+else
+  base="https://github.com/${REPO}/releases/download/${VERSION}"
+  curl -fsSL --retry 3 -o "$tmp/$asset" "$base/$asset"
+fi
 if curl -fsSL --retry 2 -o "$tmp/$asset.sha256" "$base/$asset.sha256"; then
   expected=$(awk 'NR==1{print $1}' "$tmp/$asset.sha256")
   actual=$(sha256sum "$tmp/$asset" | awk '{print $1}')
@@ -115,4 +123,16 @@ export PYTHONPATH="$PREFIX"
 export TB_OPT="$PREFIX"
 rm -rf "$tmp"
 trap - EXIT
+
+# The one-line install runs from a pipe, so the questions need the terminal.
+if [ ! -t 0 ]; then
+  if (exec 3</dev/tty) 2>/dev/null; then
+    exec python3 -m tb setup "$@" </dev/tty
+  fi
+  if [ "$#" -eq 0 ]; then
+    say "No terminal for the setup questions."
+    say "Run it again with the options, or open the menu with: sudo amir"
+    exit 0
+  fi
+fi
 exec python3 -m tb setup "$@"

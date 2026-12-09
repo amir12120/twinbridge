@@ -4,8 +4,13 @@ from __future__ import annotations
 
 from tb import util
 
-CERT = util.TLS_DIR / "server.crt"
-KEY = util.TLS_DIR / "server.key"
+def cert_path():
+    """Read the path at call time so tests and TB_ETC changes take effect."""
+    return util.TLS_DIR / "server.crt"
+
+
+def key_path():
+    return util.TLS_DIR / "server.key"
 
 CONFIG = """[req]
 distinguished_name = dn
@@ -26,7 +31,8 @@ extendedKeyUsage = serverAuth
 
 
 def present():
-    return CERT.is_file() and KEY.is_file() and CERT.stat().st_size > 0
+    cert = cert_path()
+    return cert.is_file() and key_path().is_file() and cert.stat().st_size > 0
 
 
 def fresh(days=7):
@@ -41,7 +47,7 @@ def fresh(days=7):
             str(int(days) * 86400),
             "-noout",
             "-in",
-            str(CERT),
+            str(cert_path()),
         ],
         timeout=10,
     )
@@ -51,7 +57,7 @@ def fresh(days=7):
 def ensure(force=False):
     """Create the certificate pair when missing or near expiry."""
     util.ensure_dirs()
-    if present() and not force and fresh(300):
+    if present() and not force and fresh(7):
         return False
     openssl = util.which("openssl")
     if not openssl:
@@ -69,9 +75,9 @@ def ensure(force=False):
             "-days",
             "825",
             "-keyout",
-            str(KEY),
+            str(key_path()),
             "-out",
-            str(CERT),
+            str(cert_path()),
             "-config",
             str(config_path),
         ],
@@ -79,9 +85,9 @@ def ensure(force=False):
     )
     if result.returncode != 0 or not present():
         raise RuntimeError("certificate generation failed: %s" % (result.stderr or "").strip())
-    util.log("tunnel certificate created at %s" % CERT)
+    util.log("tunnel certificate created at %s" % cert_path())
     return True
 
 
 def pem():
-    return util.read_text(CERT)
+    return util.read_text(cert_path())

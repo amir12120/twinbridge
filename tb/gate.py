@@ -126,23 +126,37 @@ def decide(cfg, own, peer, stability, percent=None):
     return out
 
 
-def ruleset(cfg, decisions):
-    return render.gate_ruleset(cfg, decisions)
+def ruleset(cfg, decisions, mss=True):
+    return render.gate_ruleset(cfg, decisions, mss=mss)
 
 
 def apply(cfg, decisions, dry_run=False):
-    """Load the ruleset with nft. Returns (ok, message)."""
-    text = ruleset(cfg, decisions)
-    path = util.RUN / "gate.nft"
-    util.write_text(path, text, 0o600)
-    if dry_run:
-        result = util.run(["nft", "-c", "-f", str(path)], timeout=20)
-        return result.returncode == 0, (result.stderr or "").strip() or "check passed"
-    util.run(["nft", "add", "table", "inet", "twinbridge"], timeout=10)
-    result = util.run(["nft", "-f", str(path)], timeout=20)
-    if result.returncode != 0:
-        return False, (result.stderr or result.stdout or "").strip()
-    return True, "applied"
+    """Load the ruleset with nft. Returns (ok, message).
+
+    The MSS clamp needs kernel conntrack support. Some kernels and
+    containers reject it, so the core rules are applied again without it.
+    """
+    message = ""
+    for use_mss in (True, False):
+        text = ruleset(cfg, decisions, mss=use_mss)
+        path = util.RUN / "gate.nft"
+        util.write_text(path, text, 0o600)
+        if dry_run:
+            result = util.run(["nft", "-c", "-f", str(path)], timeout=20)
+            if result.returncode == 0:
+                return True, "check passed"
+            message = (result.stderr or "").strip()
+            continue
+        util.run(["nft", "add", "table", "inet", "twinbridge"], timeout=10)
+        result = util.run(["nft", "-f", str(path)], timeout=20)
+        if result.returncode == 0:
+            if not use_mss:
+                return True, "applied without the MSS clamp (kernel refused it)"
+            return True, "applied"
+        message = (result.stderr or result.stdout or "").strip()
+        if not use_mss:
+            break
+    return False, message
 
 
 def flush_conntrack(cfg):

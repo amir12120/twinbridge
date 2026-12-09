@@ -209,9 +209,16 @@ class GateTests(unittest.TestCase):
     def test_internal_ports_are_protected(self):
         cfg = entry_config()
         text = render.gate_ruleset(cfg, decisions(cfg))
-        self.assertIn("ct status dnat accept", text)
-        self.assertIn("tcp dport 20000-21999 drop", text)
+        self.assertIn("ip daddr 127.0.0.1 accept", text)
         self.assertIn("ip saddr 5.6.7.8 tcp dport 20000-21999 accept", text)
+        self.assertIn("ip daddr != 127.0.0.1 tcp dport 20000-21999 drop", text)
+        self.assertIn("ip6 daddr != ::1 tcp dport 20000-21999 drop", text)
+
+    def test_mss_can_be_omitted(self):
+        cfg = entry_config()
+        text = render.gate_ruleset(cfg, decisions(cfg), mss=False)
+        self.assertNotIn("chain mss", text)
+        self.assertIn("numgen random mod 100 < 60", text)
 
     def test_mss_clamp(self):
         cfg = entry_config()
