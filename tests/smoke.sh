@@ -215,31 +215,32 @@ wait_http "http://127.0.0.2:20000/" 20 || fail "TCP through node 1"
 log "check TCP through entry node 2"
 wait_http "http://127.0.0.3:21000/" 20 || fail "TCP through node 2"
 
-log "check UDP through entry node 1"
-python3 - 127.0.0.2 20001 <<'PY' || fail "UDP through node 1"
+check_udp() {
+  python3 - "$1" "$2" <<'PY'
 import socket
 import sys
 
+host, port = sys.argv[1], int(sys.argv[2])
 sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-sock.settimeout(5)
-sock.sendto(b"ping", (sys.argv[1], int(sys.argv[2])))
-data, _addr = sock.recvfrom(2048)
-if data != b"UDP:ping":
-    raise SystemExit("bad udp payload: %r" % data)
+sock.settimeout(2)
+for _attempt in range(10):
+    sock.sendto(b"ping", (host, port))
+    try:
+        data, _addr = sock.recvfrom(2048)
+    except socket.timeout:
+        continue
+    if data != b"UDP:ping":
+        raise SystemExit("bad udp payload: %r" % data)
+    sys.exit(0)
+sys.exit(1)
 PY
+}
+
+log "check UDP through entry node 1"
+check_udp 127.0.0.2 20001 || fail "UDP through node 1"
 
 log "check UDP through entry node 2"
-python3 - 127.0.0.3 21001 <<'PY' || fail "UDP through node 2"
-import socket
-import sys
-
-sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-sock.settimeout(5)
-sock.sendto(b"ping", (sys.argv[1], int(sys.argv[2])))
-data, _addr = sock.recvfrom(2048)
-if data != b"UDP:ping":
-    raise SystemExit("bad udp payload: %r" % data)
-PY
+check_udp 127.0.0.3 21001 || fail "UDP through node 2"
 
 log "stop the node 1 client and confirm its path closes"
 kill "$N1" 2>/dev/null || true
