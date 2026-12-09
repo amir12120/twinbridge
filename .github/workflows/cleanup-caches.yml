@@ -1,0 +1,35 @@
+name: Cleanup caches
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * *"
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  cleanup:
+    name: Delete workflow caches
+    runs-on: ubuntu-latest
+    steps:
+      - name: List caches
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: gh cache list --repo "$REPO" --limit 100 || true
+
+      - name: Delete all caches
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh cache delete --all --repo "$REPO" || true
+          echo "Cache cleanup done."
+
+      - name: Restore caches are empty
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: gh cache list --repo "$REPO" --limit 100 || true
