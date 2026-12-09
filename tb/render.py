@@ -185,8 +185,8 @@ def gate_ruleset(cfg, decisions):
             [
                 "\tchain mss {",
                 "\t\ttype filter hook prerouting priority mangle; policy accept;",
-                "\t\tmeta nfproto ipv4 tcp dport { %s } tcp flags syn tcp option maxseg size set rt mtu"
-                % ", ".join(str(value) for value in tcp_ports),
+                "\t\tmeta nfproto ipv4 meta l4proto tcp tcp dport { %s } tcp flags syn "
+                "tcp option maxseg size set rt mtu" % ", ".join(str(value) for value in tcp_ports),
                 "\t}",
                 "",
             ]
@@ -239,20 +239,22 @@ def gate_ruleset(cfg, decisions):
         own_port = int(entry["own_port"])
         peer_port = int(entry["peer_port"])
         percent = int(entry.get("percent", 100))
+        has_own = bool(entry.get("own"))
+        has_peer = bool(entry.get("peer")) and bool(peer_target)
         lines.append("\tchain %s {" % chain)
-        if entry.get("own") and entry.get("peer") and 0 < percent < 100:
+        if has_own and has_peer and 0 < percent < 100:
             lines.append(
                 "\t\tnumgen random mod 100 < %d %s %s:%d"
                 % (percent, dnat, own_target, own_port)
             )
             lines.append("\t\t%s %s:%d" % (dnat, peer_target, peer_port))
-        elif entry.get("own") and entry.get("peer") and percent >= 100:
+        elif has_own and has_peer and percent >= 100:
             lines.append("\t\t%s %s:%d" % (dnat, own_target, own_port))
-        elif entry.get("own") and entry.get("peer") and peer_target:
+        elif has_own and has_peer:
             lines.append("\t\t%s %s:%d" % (dnat, peer_target, peer_port))
-        elif entry.get("own"):
+        elif has_own:
             lines.append("\t\t%s %s:%d" % (dnat, own_target, own_port))
-        elif entry.get("peer") and peer_target:
+        elif has_peer:
             lines.append("\t\t%s %s:%d" % (dnat, peer_target, peer_port))
         else:
             lines.append("\t\treturn")

@@ -202,6 +202,14 @@ class GateTests(unittest.TestCase):
         self.assertIn("dnat ip6 to [2001:db8::9]:21000", text)
         self.assertIn("dnat ip6 to [::1]:20000", text)
 
+    def test_no_empty_ipv6_target(self):
+        cfg = entry_config(peer="5.6.7.8")
+        text = render.gate_ruleset(cfg, decisions(cfg))
+        self.assertNotIn("to :", text)
+        self.assertNotIn("ip6 to :", text)
+        # The IPv6 chain exists but uses the own path only.
+        self.assertIn("dnat ip6 to [::1]:20000", text)
+
     def test_rule_order_is_stable(self):
         cfg = entry_config()
         first = render.gate_ruleset(cfg, decisions(cfg))
