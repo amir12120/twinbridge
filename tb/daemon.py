@@ -130,9 +130,15 @@ def entry(cfg):
             peer_ok, peer = gate.peer_snapshot(cfg)
             if api_ok or peer_ok:
                 decisions = gate.decide(cfg, own, peer, stability)
-                text = gate.ruleset(cfg, decisions)
+                addrs = gate.local_addrs()
+                size = gate.local_mss()
+                text = gate.ruleset(
+                    cfg, decisions, own_addrs=addrs, mss_value=size
+                )
                 if text != last_rules:
-                    ok, message = gate.apply(cfg, decisions)
+                    ok, message = gate.apply(
+                        cfg, decisions, own_addrs=addrs, mss_value=size
+                    )
                     if ok:
                         last_rules = text
                         gate.flush_conntrack(cfg)

@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 
 from tb import config as config_mod
-from tb import render, util
+from tb import render, tune, util
 
 
 class Stability:
@@ -126,19 +126,43 @@ def decide(cfg, own, peer, stability, percent=None):
     return out
 
 
-def ruleset(cfg, decisions, mss=True):
-    return render.gate_ruleset(cfg, decisions, mss=mss)
+def local_addrs():
+    """Local IPv4 and IPv6 addresses used as the own-path DNAT target."""
+    return {4: util.route_source("4"), 6: util.route_source("6")}
 
 
-def apply(cfg, decisions, dry_run=False):
+_MTU_CACHE = {"ts": 0.0, "value": 0}
+
+
+def local_mss():
+    """Safe IPv4 MSS for the entry interface. Cached for one minute."""
+    now = time.time()
+    if _MTU_CACHE["value"] and now - _MTU_CACHE["ts"] < 60:
+        return _MTU_CACHE["value"]
+    iface = tune.default_iface()
+    mtu = tune.iface_mtu(iface) if iface else 0
+    value = max(536, min(1460, (mtu or 1500) - 40))
+    _MTU_CACHE.update({"ts": now, "value": value})
+    return value
+
+
+def ruleset(cfg, decisions, mss=True, own_addrs=None, mss_value=None):
+    return render.gate_ruleset(
+        cfg, decisions, mss=mss, own_addrs=own_addrs, mss_value=mss_value
+    )
+
+
+def apply(cfg, decisions, dry_run=False, own_addrs=None, mss_value=None):
     """Load the ruleset with nft. Returns (ok, message).
 
     The MSS clamp needs kernel conntrack support. Some kernels and
     containers reject it, so the core rules are applied again without it.
     """
+    addrs = local_addrs() if own_addrs is None else own_addrs
+    size = local_mss() if mss_value is None else int(mss_value)
     message = ""
     for use_mss in (True, False):
-        text = ruleset(cfg, decisions, mss=use_mss)
+        text = ruleset(cfg, decisions, mss=use_mss, own_addrs=addrs, mss_value=size)
         path = util.RUN / "gate.nft"
         util.write_text(path, text, 0o600)
         if dry_run:

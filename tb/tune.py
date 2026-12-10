@@ -10,6 +10,7 @@ from tb import config as config_mod
 from tb import render, util
 
 SYSCTL_FILE = Path("/etc/sysctl.d/99-twinbridge.conf")
+MODULES_FILE = Path("/etc/modules-load.d/twinbridge-bbr.conf")
 STATE_FILE_NAME = "tune.json"
 
 
@@ -29,6 +30,14 @@ def _bbr_available():
     if result.returncode != 0:
         return False
     return "bbr" in (result.stdout or "")
+
+
+def _enable_bbr_module():
+    """Load tcp_bbr, which many kernels ship as a module."""
+    if _bbr_available():
+        return True
+    util.run(["modprobe", "tcp_bbr"], timeout=10)
+    return _bbr_available()
 
 
 def default_iface():
@@ -105,7 +114,7 @@ def apply(cfg, dry_run=False):
 
     text = render.sysctl_profile(cfg)
     items = _profile_items(text)
-    bbr = _bbr_available()
+    bbr = _enable_bbr_module() if not dry_run else _bbr_available()
     report["bbr"] = bbr
     if not bbr:
         items = [item for item in items if "congestion_control" not in item[0]]
@@ -115,6 +124,11 @@ def apply(cfg, dry_run=False):
             util.write_text(SYSCTL_FILE, "\n".join("%s = %s" % item for item in items) + "\n", 0o644)
         except OSError as exc:
             report["errors"].append("cannot write %s: %s" % (SYSCTL_FILE, exc))
+        if bbr:
+            try:
+                util.write_text(MODULES_FILE, "tcp_bbr\n", 0o644)
+            except OSError as exc:
+                report["errors"].append("cannot write %s: %s" % (MODULES_FILE, exc))
 
     for key, value in items:
         if dry_run:

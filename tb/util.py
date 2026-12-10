@@ -6,6 +6,7 @@ import base64
 import http.client
 import json
 import os
+import re
 import secrets
 import socket
 import subprocess
@@ -195,6 +196,15 @@ def http_json(host, port, path, timeout=2.0, headers=None, auth=None):
         return status, json.loads(body)
     except ValueError:
         return status, None
+
+
+def route_source(family="4"):
+    """Local address the kernel uses as source for outbound traffic."""
+    flag = "-6" if str(family) == "6" else "-4"
+    target = "2606:4700:4700::1111" if flag == "-6" else "1.1.1.1"
+    result = run(["ip", flag, "route", "get", target], timeout=5)
+    match = re.search(r"\bsrc (\S+)", result.stdout or "")
+    return match.group(1) if match else ""
 
 
 def ip_version(text):

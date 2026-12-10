@@ -382,6 +382,14 @@ def collect_status(cfg):
                     "proxies": proxies,
                 }
             )
+        for slot in config_mod.slots(cfg.get("ports", [])):
+            info["ports"].append(
+                {
+                    "public": slot["public"],
+                    "proto": slot["proto"],
+                    "local": slot["local"],
+                }
+            )
     return info
 
 
@@ -833,7 +841,14 @@ def cmd_render(args):
                 "own_port": config_mod.tunnel_port(cfg.get("node_id", 1), slot["index"]),
                 "peer_port": config_mod.tunnel_port(config_mod.peer_id(cfg.get("node_id", 1)), slot["index"]),
             }
-        print(render.gate_ruleset(cfg, decisions))
+        print(
+            render.gate_ruleset(
+                cfg,
+                decisions,
+                own_addrs=gate.local_addrs(),
+                mss_value=gate.local_mss(),
+            )
+        )
     elif args.what == "frps":
         print(render.frps_config(cfg))
     elif args.what == "sysctl":

@@ -52,7 +52,7 @@ def frps_config(cfg):
         "transport.tcpMuxKeepaliveInterval = 10",
         "transport.tcpKeepalive = 30",
         "transport.maxPoolCount = 20",
-        "transport.heartbeatTimeout = 20",
+        "transport.heartbeatTimeout = 60",
         "transport.tls.force = true",
         "transport.tls.certFile = %s" % _q(tls_cert),
         "transport.tls.keyFile = %s" % _q(tls_key),
@@ -89,8 +89,10 @@ def frpc_config(cfg, node):
         "transport.dialServerTimeout = 10",
         "transport.tcpMux = true",
         "transport.tcpMuxKeepaliveInterval = 10",
-        "transport.heartbeatInterval = -1",
-        "transport.heartbeatTimeout = 20",
+        # Send heartbeats.  When the client is silent the server closes the
+        # control connection after heartbeatTimeout and every tunnel breaks.
+        "transport.heartbeatInterval = 10",
+        "transport.heartbeatTimeout = 30",
         "transport.tls.enable = true",
         "transport.tls.certFile = %s" % _q(node["cert"]),
         'transport.tls.serverName = "twinbridge"',
@@ -160,10 +162,27 @@ def _families(cfg):
     return [4, 6]
 
 
-def gate_ruleset(cfg, decisions, mss=True):
-    """Build the nftables ruleset for weighted split and peer failover."""
+GATE_MARK = "0x5442"
+DEFAULT_MSS = 1360
+
+
+def gate_ruleset(cfg, decisions, mss=True, own_addrs=None, mss_value=None):
+    """Build the nftables ruleset for weighted split and peer failover.
+
+    The own path DNATs to a local address of this server, not to 127.0.0.1.
+    frps answers UDP from a socket bound to 0.0.0.0, so the reply source is
+    the outbound address.  The reply only matches the connection tracking
+    entry when the DNAT target is that same address.  A mark chain runs for
+    every packet and keeps the internal ports closed to direct access.
+    """
     peers = _peer_addrs(cfg)
     families = _families(cfg)
+    own_addrs = dict(own_addrs or {})
+    own_marked = [
+        fam
+        for fam in families
+        if own_addrs.get(fam) and own_addrs[fam] != ("127.0.0.1" if fam == 4 else "::1")
+    ]
     lines = [
         "# TwinBridge gate. Generated file - use: sudo amir",
         "flush table inet twinbridge",
@@ -182,7 +201,9 @@ def gate_ruleset(cfg, decisions, mss=True):
         peer_port = int(entry["peer_port"])
         for fam in families:
             target = "dnat ip to" if fam == 4 else "dnat ip6 to"
-            own_host = _host("127.0.0.1" if fam == 4 else "::1", fam)
+            loopback = "127.0.0.1" if fam == 4 else "::1"
+            own_addr = own_addrs.get(fam) or loopback
+            own_host = _host(own_addr, fam)
             peer_addr = peers.get(fam, "")
             peer_host = _host(peer_addr, fam) if peer_addr else ""
             own_rule = "%s %s:%d" % (target, own_host, own_port)
@@ -202,18 +223,40 @@ def gate_ruleset(cfg, decisions, mss=True):
     lines.append("\t}")
     lines.append("")
 
+    # The mark must be set in a filter chain: a nat chain only sees the first
+    # packet of a connection, so later packets would miss the mark and the
+    # input chain would drop them.
+    if own_marked:
+        lines.append("\tchain tb_mark {")
+        lines.append("\t\ttype filter hook prerouting priority mangle; policy accept;")
+        for fam in own_marked:
+            for proto in ("tcp", "udp"):
+                ports = sorted({public for (public, kind) in decisions if kind == proto})
+                if not ports:
+                    continue
+                lines.append(
+                    "\t\tmeta nfproto ipv%d %s dport { %s } meta mark set %s"
+                    % (fam, proto, ", ".join(str(value) for value in ports), GATE_MARK)
+                )
+        lines.append("\t}")
+        lines.append("")
+
     tcp_ports = sorted({public for (public, proto) in decisions if proto == "tcp"})
     if mss and tcp_ports and families:
-        lines.extend(
-            [
-                "\tchain mss {",
-                "\t\ttype filter hook prerouting priority mangle; policy accept;",
-                "\t\tmeta nfproto ipv4 meta l4proto tcp tcp dport { %s } tcp flags syn "
-                "tcp option maxseg size set rt mtu" % ", ".join(str(value) for value in tcp_ports),
-                "\t}",
-                "",
-            ]
-        )
+        value = int(mss_value or DEFAULT_MSS)
+        lines.append("\tchain mss {")
+        lines.append("\t\ttype filter hook prerouting priority mangle; policy accept;")
+        for fam in families:
+            # rt mtu is not supported on every kernel and resolves to the
+            # loopback MTU for a local destination, so use a fixed value.
+            size = value - 20 if fam == 6 else value
+            lines.append(
+                "\t\tmeta nfproto ipv%d meta l4proto tcp tcp dport { %s } tcp flags syn "
+                "tcp option maxseg size set %d"
+                % (fam, ", ".join(str(port) for port in tcp_ports), size)
+            )
+        lines.append("\t}")
+        lines.append("")
 
     internal = "%d-%d" % (
         config_mod.PORTS_BASE[1],
@@ -226,6 +269,8 @@ def gate_ruleset(cfg, decisions, mss=True):
             '\t\tiif "lo" accept',
             "\t\tmeta nfproto ipv4 ip daddr 127.0.0.0/8 accept",
             "\t\tmeta nfproto ipv6 ip6 daddr ::1 accept",
+            "\t\tmeta mark %s tcp dport %s accept" % (GATE_MARK, internal),
+            "\t\tmeta mark %s udp dport %s accept" % (GATE_MARK, internal),
         ]
     )
     for fam in families:

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.2 - 2026-12-10
+
+Fixes from a live test on two real servers with TCP and UDP traffic.
+
+* UDP replies now leave from the public port. The gate used to DNAT to 127.0.0.1; frps answers UDP from a socket bound to 0.0.0.0, so the reply source was the tunnel port and strict UDP clients such as WireGuard dropped it. The own path now DNATs to the local outbound address of the entry node and marks the packet in a chain that runs for every packet, so the kernel matches the reply. The internal ports stay closed to direct access.
+* The MSS clamp now uses the interface MTU minus the IP header. `rt mtu` is not supported on every kernel and points at the loopback MTU for the local DNAT target, so the clamp rule was dropped and large TCP transfers could stall.
+* The tunnel no longer reconnects every 20 seconds. The relay client had heartbeats disabled while frps closed the control connection after 20 seconds. The client now sends a heartbeat every 10 seconds and frps waits 60 seconds.
+* Automatic tuning loads `tcp_bbr` when the kernel ships it as a module, and keeps it loaded at boot through `/etc/modules-load.d/twinbridge-bbr.conf`. Before this fix BBR stayed off on such kernels and only cubic was used.
+* `amir status --json` on the relay now lists the tunneled ports.
+
 ## 1.0.1 - 2026-12-09
 
 Fixes from a full review of the first release.

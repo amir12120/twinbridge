@@ -142,7 +142,9 @@ log "render and validate the nftables gate"
 TB_ETC="$WORK/e1" TB_OPT="$WORK" python3 -m tb render gate >"$WORK/gate.nft"
 grep -q "numgen random mod 100 < 60" "$WORK/gate.nft" || fail "weighted split rule"
 grep -q "dnat ip to 127.0.0.3:21000" "$WORK/gate.nft" || fail "peer target rule"
-grep -q "dnat ip to 127.0.0.1:20000" "$WORK/gate.nft" || fail "own target rule"
+grep -q "dnat ip to .*:20000" "$WORK/gate.nft" || fail "own target rule"
+grep -q "meta mark 0x5442" "$WORK/gate.nft" || fail "own path mark rules"
+grep -q "tcp option maxseg size set" "$WORK/gate.nft" || fail "mss clamp rule"
 grep -q "ip daddr != 127.0.0.0/8 tcp dport 20000-21999 drop" "$WORK/gate.nft" || fail "input guard"
 
 if command -v nft >/dev/null 2>&1 && [ "$(id -u)" -eq 0 ]; then

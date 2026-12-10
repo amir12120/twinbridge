@@ -129,6 +129,16 @@ class DecideTests(unittest.TestCase):
         self.assertEqual(result[(443, "tcp")]["percent"], 25)
 
 
+class LocalAddrTests(unittest.TestCase):
+    def test_ruleset_uses_the_given_local_address(self):
+        cfg = make_cfg()
+        result = gate.decide(cfg, snapshot(cfg), snapshot(cfg), gate.Stability())
+        text = gate.ruleset(cfg, result, own_addrs={4: "192.0.2.7"})
+        self.assertIn("dnat ip to 192.0.2.7:20000", text)
+        self.assertIn("dnat ip to 192.0.2.7:20001", text)
+        self.assertNotIn("dnat ip to 127.0.0.1", text)
+
+
 class PeerParsingTests(unittest.TestCase):
     def test_peer_snapshot_without_peer(self):
         cfg = make_cfg(peer=None)

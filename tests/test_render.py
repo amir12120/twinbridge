@@ -100,7 +100,7 @@ class FrpsTests(unittest.TestCase):
         self.assertIn("transport.tls.force = true", self.text)
         self.assertIn("transport.tls.certFile", self.text)
         self.assertIn('auth.token = "TOKEN123"', self.text)
-        self.assertIn("transport.heartbeatTimeout = 20", self.text)
+        self.assertIn("transport.heartbeatTimeout = 60", self.text)
 
     def test_api_is_local_only(self):
         self.assertIn('webServer.addr = "127.0.0.1"', self.text)
@@ -140,7 +140,8 @@ class FrpcTests(unittest.TestCase):
 
     def test_keeps_retrying(self):
         self.assertIn("loginFailExit = false", self.text)
-        self.assertIn("transport.heartbeatInterval = -1", self.text)
+        self.assertIn("transport.heartbeatInterval = 10", self.text)
+        self.assertIn("transport.heartbeatTimeout = 30", self.text)
 
     def test_pinned_tls(self):
         self.assertIn('transport.tls.serverName = "twinbridge"', self.text)
@@ -153,6 +154,34 @@ class GateTests(unittest.TestCase):
         text = render.gate_ruleset(cfg, decisions(cfg))
         self.assertIn("numgen random mod 100 < 60", text)
         self.assertIn("dnat ip to 127.0.0.1:20000", text)
+        self.assertIn("dnat ip to 5.6.7.8:21000", text)
+
+    def test_own_path_uses_the_local_address(self):
+        cfg = entry_config()
+        text = render.gate_ruleset(cfg, decisions(cfg), own_addrs={4: "203.0.113.10"})
+        self.assertIn("dnat ip to 203.0.113.10:20000", text)
+        self.assertNotIn("dnat ip to 127.0.0.1:20000", text)
+        self.assertIn("chain tb_mark", text)
+        self.assertIn(
+            "meta nfproto ipv4 tcp dport { 443, 8443 } meta mark set 0x5442", text
+        )
+        self.assertIn("meta mark 0x5442 tcp dport 20000-21999 accept", text)
+        self.assertIn("meta mark 0x5442 udp dport 20000-21999 accept", text)
+
+    def test_own_path_falls_back_to_loopback(self):
+        cfg = entry_config()
+        text = render.gate_ruleset(cfg, decisions(cfg), own_addrs={4: "", 6: ""})
+        self.assertIn("dnat ip to 127.0.0.1:20000", text)
+        self.assertNotIn("mark set", text)
+        self.assertNotIn("chain tb_mark", text)
+
+    def test_split_marks_the_own_path(self):
+        cfg = entry_config(percent=60)
+        text = render.gate_ruleset(cfg, decisions(cfg), own_addrs={4: "203.0.113.10"})
+        self.assertIn("numgen random mod 100 < 60 dnat ip to 203.0.113.10:20000", text)
+        self.assertIn(
+            "meta nfproto ipv4 udp dport { 443, 8443 } meta mark set 0x5442", text
+        )
         self.assertIn("dnat ip to 5.6.7.8:21000", text)
 
     def test_udp_rule_exists(self):
@@ -223,7 +252,13 @@ class GateTests(unittest.TestCase):
     def test_mss_clamp(self):
         cfg = entry_config()
         text = render.gate_ruleset(cfg, decisions(cfg))
-        self.assertIn("tcp option maxseg size set rt mtu", text)
+        self.assertIn("tcp option maxseg size set 1360", text)
+
+    def test_mss_uses_the_given_value(self):
+        cfg = entry_config()
+        text = render.gate_ruleset(cfg, decisions(cfg), mss_value=1380)
+        self.assertIn("tcp option maxseg size set 1380", text)
+        self.assertIn("tcp option maxseg size set 1360", text)
 
     def test_ipv6_targets(self):
         cfg = entry_config(peer="2001:db8::9", family="auto")
