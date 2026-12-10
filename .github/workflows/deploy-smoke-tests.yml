@@ -48,11 +48,14 @@ jobs:
 
       - name: Build a package from this commit
         run: |
+          set -eux
+          version=$(cat VERSION)
+          echo "TB_VERSION=$version" >> "$GITHUB_ENV"
           mkdir -p /tmp/pkg
-          git archive --format=tar.gz --prefix=twinbridge-1.0.2/ \
-            -o /tmp/pkg/twinbridge-1.0.2.tar.gz HEAD
+          git archive --format=tar.gz --prefix="twinbridge-$version/" \
+            -o "/tmp/pkg/twinbridge-$version.tar.gz" HEAD
           cd /tmp/pkg
-          sha256sum twinbridge-1.0.2.tar.gz > twinbridge-1.0.2.tar.gz.sha256
+          sha256sum "twinbridge-$version.tar.gz" > "twinbridge-$version.tar.gz.sha256"
 
       - name: Run the installer for an entry node
         run: |
@@ -61,12 +64,12 @@ jobs:
           python3 -m http.server 8899 --bind 127.0.0.1 >/tmp/http.log 2>&1 &
           SERVER=$!
           for _try in $(seq 1 20); do
-            curl -fsS -o /dev/null http://127.0.0.1:8899/twinbridge-1.0.2.tar.gz.sha256 && break
+            curl -fsS -o /dev/null "http://127.0.0.1:8899/twinbridge-$TB_VERSION.tar.gz.sha256" && break
             sleep 0.5
           done
           cat /tmp/http.log || true
           cd "$GITHUB_WORKSPACE"
-          sudo env TB_PACKAGE_URL=http://127.0.0.1:8899/twinbridge-1.0.2.tar.gz \
+          sudo env TB_PACKAGE_URL="http://127.0.0.1:8899/twinbridge-$TB_VERSION.tar.gz" \
             TB_PREFIX=/tmp/tb-install bash install.sh \
             --role entry --node-id 1 --ports 443,8443 \
             --advertise 203.0.113.9 --peer 203.0.113.10 --split 60 \
@@ -88,7 +91,7 @@ jobs:
           data = json.load(open("/tmp/status.json"))
           assert data["role"] == "entry", data
           assert data["node_id"] == 1, data
-          assert data["version"] == "1.0.2", data
+          assert data["version"] == open("VERSION").read().strip(), data
           assert data["tunnel"] == {"port": 7443, "protocol": "tcp", "family": "auto"}, data
           assert data["split"] == 60, data
           assert [item["public"] for item in data["ports"]] == [443, 443, 8443, 8443], data
@@ -98,6 +101,10 @@ jobs:
           sudo /usr/local/bin/amir status --json | python3 -c \
             'import json,sys; d=json.load(sys.stdin); assert [p["public"] for p in d["ports"]] == [2053, 2053, 8443, 8443], d'
           sudo /usr/local/bin/amir join-string | sudo grep -q "^tb://"
+          /usr/local/bin/amir --help | grep -q "enable"
+          /usr/local/bin/amir --help | grep -q "disable"
+          /usr/local/bin/amir --help | grep -q "logs"
+          /usr/local/bin/amir --help | grep -q "uninstall"
           sudo /usr/local/bin/amir split 40 >/dev/null
           sudo /usr/local/bin/amir render gate | grep -q "dport 2053"
 
