@@ -38,7 +38,7 @@ TwinBridge is a small Python tool plus a systemd service. It generates the frp s
 Run this on each server. The installer is in English.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/amir12120/twinbridge/v1.0.2/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/amir12120/twinbridge/v1.0.3/install.sh | sudo bash
 ```
 
 The wizard asks for the role and the settings. Then the service starts and is enabled at boot. After that, `sudo amir` opens the menu again.
@@ -54,12 +54,12 @@ Non-interactive install:
 
 ```bash
 # Iran entry node
-curl -fsSL https://raw.githubusercontent.com/amir12120/twinbridge/v1.0.2/install.sh | sudo bash -s -- \
+curl -fsSL https://raw.githubusercontent.com/amir12120/twinbridge/v1.0.3/install.sh | sudo bash -s -- \
   --role entry --node-id 1 --ports 443,8443 --tunnel-port 7100 \
   --peer 5.6.7.8 --split 60 --advertise 5.6.7.8 --advertise6 2001:db8::5
 
 # Foreign relay
-curl -fsSL https://raw.githubusercontent.com/amir12120/twinbridge/v1.0.2/install.sh | sudo bash -s -- \
+curl -fsSL https://raw.githubusercontent.com/amir12120/twinbridge/v1.0.3/install.sh | sudo bash -s -- \
   --role relay --node1 'tb://...' --node2 'tb://...' --ports 443:443,8443:8443
 ```
 

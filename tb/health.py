@@ -7,6 +7,7 @@ import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from tb import __version__
 from tb import config as config_mod
 from tb import gate, util
 
@@ -58,7 +59,7 @@ def snapshot(cfg):
         )
     return {
         "node": int(cfg.get("node_id", 1)),
-        "version": "1.0.0",
+        "version": __version__,
         "relay": ok,
         "ports": ports,
         "ts": util.now(),
