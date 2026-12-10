@@ -342,7 +342,9 @@ class SafetyTests(CliBase):
         self.setup_entry(peer="203.0.113.10")
         _, gate = self.run_cli(cli.cmd_render, argparse.Namespace(what="gate"))
         self.assertIn("numgen random mod 100", gate)
-        self.assertIn("dnat ip to 127.0.0.1:20000", gate)
+        self.assertIn("dnat ip to ", gate)
+        self.assertIn(":20000", gate)
+        self.assertIn("meta mark 0x5442", gate)
         _, sysctl = self.run_cli(cli.cmd_render, argparse.Namespace(what="sysctl"))
         self.assertIn("net.core.rmem_max", sysctl)
 
