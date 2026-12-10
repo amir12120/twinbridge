@@ -326,6 +326,44 @@ class RelayTests(CliBase):
             )
 
 
+class ServiceCommandTests(CliBase):
+    def test_start_and_stop(self):
+        self.setup_entry()
+        with mock.patch.object(service, "available", return_value=True), mock.patch.object(
+            service, "start", return_value=True
+        ) as start_call:
+            _, out = self.run_cli(cli.cmd_start, argparse.Namespace())
+        start_call.assert_called_once()
+        self.assertIn("Service started", out)
+        with mock.patch.object(service, "available", return_value=True), mock.patch.object(
+            service, "stop", return_value=True
+        ) as stop_call:
+            _, out = self.run_cli(cli.cmd_stop, argparse.Namespace())
+        stop_call.assert_called_once()
+        self.assertIn("Service stopped", out)
+
+    def test_enable_and_disable(self):
+        self.setup_entry()
+        with mock.patch.object(service, "available", return_value=True), mock.patch.object(
+            service, "enable", return_value=True
+        ) as enable_call:
+            _, out = self.run_cli(cli.cmd_enable, argparse.Namespace())
+        enable_call.assert_called_once()
+        self.assertIn("start at boot", out)
+        with mock.patch.object(service, "available", return_value=True), mock.patch.object(
+            service, "disable", return_value=True
+        ) as disable_call:
+            _, out = self.run_cli(cli.cmd_disable, argparse.Namespace())
+        disable_call.assert_called_once()
+        self.assertIn("not start at boot", out)
+
+    def test_service_commands_are_in_the_parser(self):
+        parser = cli.build_parser()
+        for name in ("start", "stop", "restart", "enable", "disable"):
+            args = parser.parse_args([name])
+            self.assertTrue(hasattr(args, "func"))
+
+
 class SafetyTests(CliBase):
     def test_uninstall_needs_confirmation(self):
         self.setup_entry()

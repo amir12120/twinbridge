@@ -703,6 +703,24 @@ def cmd_start(args):
     return 0
 
 
+def cmd_enable(args):
+    load_cfg()
+    if not service.available():
+        util.die("systemd is not available on this host.")
+    if service.enable():
+        print("Service will start at boot.")
+    return 0
+
+
+def cmd_disable(args):
+    load_cfg()
+    if not service.available():
+        util.die("systemd is not available on this host.")
+    if service.disable():
+        print("Service will not start at boot.")
+    return 0
+
+
 def cmd_logs(args):
     cfg = load_cfg(required=False)
     names = ["daemon.log"]
@@ -914,7 +932,7 @@ def menu():
             items.append(("7", "Show the join string", lambda: cmd_join_string(argparse.Namespace(advertise=None))))
         else:
             items.append(("7", "List entry nodes", lambda: cmd_nodes(argparse.Namespace(remove=None))))
-        items.append(("8", "Restart the service", lambda: cmd_restart(None)))
+        items.append(("8", "Start or stop the tunnel service", lambda: _menu_service(cfg)))
         items.append(("9", "Show logs", lambda: cmd_logs(argparse.Namespace(follow=False, lines=40))))
         items.append(("10", "Backup or restore the configuration", lambda: _menu_backup(cfg)))
         items.append(("11", "Update from GitHub", lambda: cmd_update(argparse.Namespace(force=False))))
@@ -934,6 +952,22 @@ def menu():
                 break
         else:
             print("  Unknown option.")
+
+
+def _menu_service(cfg):
+    print("")
+    print("Service is %s." % service.status().get("state"))
+    choice = ask_choice("Action", ("start", "stop", "restart", "boot", "noboot"), "start")
+    if choice == "start":
+        cmd_start(None)
+    elif choice == "stop":
+        cmd_stop(None)
+    elif choice == "restart":
+        cmd_restart(None)
+    elif choice == "boot":
+        cmd_enable(None)
+    else:
+        cmd_disable(None)
 
 
 def _menu_tune(cfg):
@@ -1060,8 +1094,10 @@ def build_parser():
 
     for name, func, text in (
         ("restart", cmd_restart, "restart the service"),
-        ("stop", cmd_stop, "stop the service"),
-        ("start", cmd_start, "start the service"),
+        ("stop", cmd_stop, "stop the service and the tunnel"),
+        ("start", cmd_start, "start the service and the tunnel"),
+        ("enable", cmd_enable, "start the service at boot"),
+        ("disable", cmd_disable, "do not start the service at boot"),
     ):
         item = sub.add_parser(name, help=text)
         item.set_defaults(func=func)

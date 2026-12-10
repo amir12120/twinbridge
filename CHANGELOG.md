@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.3 - 2026-12-10
+
+* New `amir start` and `amir stop` commands start and stop the tunnel service.
+* New `amir enable` and `amir disable` commands choose whether the service starts at boot.
+* The menu now has one entry for start, stop, restart, boot on and boot off.
+
 ## 1.0.2 - 2026-12-10
 
 Fixes from a live test on two real servers with TCP and UDP traffic.

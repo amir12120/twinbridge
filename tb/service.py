@@ -129,6 +129,20 @@ def start():
     return True
 
 
+def enable():
+    if not available():
+        return False
+    util.run(["systemctl", "enable", "twinbridge"], timeout=60)
+    return True
+
+
+def disable():
+    if not available():
+        return False
+    util.run(["systemctl", "disable", "twinbridge"], timeout=60)
+    return True
+
+
 def status():
     if not available():
         return {"available": False, "active": False, "enabled": False, "state": "unavailable"}

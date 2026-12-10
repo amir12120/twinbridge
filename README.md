@@ -118,8 +118,12 @@ sudo amir node-family 2 6          # node 2 over IPv6
 | `sudo amir node-family 2 6` | IPv4 or IPv6 for one node tunnel |
 | `sudo amir tune --now` | run network and MTU tuning now |
 | `sudo amir tune --show` | last tuning report |
-| `sudo amir logs -f` | follow the logs |
+| `sudo amir start` | start the tunnel service |
+| `sudo amir stop` | stop the tunnel service |
 | `sudo amir restart` | restart the service |
+| `sudo amir enable` | start the service at boot |
+| `sudo amir disable` | do not start the service at boot |
+| `sudo amir logs -f` | follow the logs (`-n 200` for more lines) |
 | `sudo amir backup /root/tb.tar.gz` | backup configuration and TLS |
 | `sudo amir restore /root/tb.tar.gz` | restore a backup |
 | `sudo amir update` | update from GitHub |

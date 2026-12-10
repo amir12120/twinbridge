@@ -118,8 +118,12 @@ sudo amir node-family 2 6          # گره ۲ روی IPv6
 | `sudo amir node-family 2 6` | IPv4 یا IPv6 برای تانل یک گره |
 | `sudo amir tune --now` | اجرای فوری تنظیم شبکه و MTU |
 | `sudo amir tune --show` | گزارش آخرین تنظیم |
-| `sudo amir logs -f` | دنبال کردن لاگ‌ها |
+| `sudo amir start` | روشن کردن سرویس تانل |
+| `sudo amir stop` | خاموش کردن سرویس تانل |
 | `sudo amir restart` | راه‌اندازی دوباره سرویس |
+| `sudo amir enable` | روشن شدن خودکار سرویس در بوت |
+| `sudo amir disable` | روشن نشدن خودکار سرویس در بوت |
+| `sudo amir logs -f` | دنبال کردن لاگ‌ها (`-n 200` برای خط‌های بیشتر) |
 | `sudo amir backup /root/tb.tar.gz` | پشتیبان تنظیمات و TLS |
 | `sudo amir restore /root/tb.tar.gz` | بازگردانی پشتیبان |
 | `sudo amir update` | به‌روزرسانی از گیت‌هاب |
