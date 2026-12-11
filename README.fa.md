@@ -38,7 +38,7 @@ TwinBridge یک ابزار پایتون و یک سرویس systemd است. فا�
 این دستور را روی هر سرور اجرا کنید. متن نصب انگلیسی است.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/amir12120/twinbridge/v1.0.5/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/amir12120/twinbridge/v1.0.6/install.sh | sudo bash
 ```
 
 برنامه نصب نقش سرور و تنظیمات را می‌پرسد. بعد سرویس بالا می‌آید و در بوت فعال می‌شود. از این به بعد `sudo amir` منو را باز می‌کند.
@@ -54,12 +54,12 @@ curl -fsSL https://raw.githubusercontent.com/amir12120/twinbridge/v1.0.5/install
 
 ```bash
 # سرور ایران
-curl -fsSL https://raw.githubusercontent.com/amir12120/twinbridge/v1.0.5/install.sh | sudo bash -s -- \
+curl -fsSL https://raw.githubusercontent.com/amir12120/twinbridge/v1.0.6/install.sh | sudo bash -s -- \
   --role entry --node-id 1 --ports 443,8443 --tunnel-port 7100 \
   --peer 5.6.7.8 --split 60 --advertise 5.6.7.8 --advertise6 2001:db8::5
 
 # سرور خارج
-curl -fsSL https://raw.githubusercontent.com/amir12120/twinbridge/v1.0.5/install.sh | sudo bash -s -- \
+curl -fsSL https://raw.githubusercontent.com/amir12120/twinbridge/v1.0.6/install.sh | sudo bash -s -- \
   --role relay --node1 'tb://...' --node2 'tb://...' --ports 443:443,8443:8443
 ```
 

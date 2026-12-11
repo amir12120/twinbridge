@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.6 - 2026-12-11
+
+BBR now really turns on, and the tunnel is fast. On a test pair the same
+port carried 3.2 Mbit/s with cubic and 208-473 Mbit/s with BBR.
+
+* The service sandbox blocked `modprobe`, so `tcp_bbr` never loaded and the tunnel kept cubic. The unit now keeps `CAP_SYS_MODULE`.
+* The hourly tuning reads the live congestion control back, loads the module with an absolute `modprobe` path and applies BBR again. A failed run is now logged with the live value instead of a quiet `bbr=False`.
+* `amir tune` prints the live congestion control.
+* `amir update` rewrites the systemd unit, so updates get the new sandbox settings too.
+
 ## 1.0.5 - 2026-12-11
 
 * `amir update` now accepts the release bundle. The bundle has a `twinbridge-<version>` folder at the top, so the update stopped with "The release bundle is not valid".

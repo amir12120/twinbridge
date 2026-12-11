@@ -32,12 +32,28 @@ def _bbr_available():
     return "bbr" in (result.stdout or "")
 
 
+def _load_bbr():
+    """Load tcp_bbr. The service sandbox may hide the module tools."""
+    for tool in ("modprobe", "/sbin/modprobe", "/usr/sbin/modprobe"):
+        result = util.run([tool, "tcp_bbr"], timeout=10)
+        if result.returncode == 0:
+            return True
+    return False
+
+
 def _enable_bbr_module():
     """Load tcp_bbr, which many kernels ship as a module."""
     if _bbr_available():
         return True
-    util.run(["modprobe", "tcp_bbr"], timeout=10)
+    _load_bbr()
     return _bbr_available()
+
+
+def _current_cc():
+    result = util.run(["sysctl", "-n", "net.ipv4.tcp_congestion_control"], timeout=5)
+    if result.returncode != 0:
+        return ""
+    return (result.stdout or "").strip()
 
 
 def default_iface():
@@ -107,6 +123,7 @@ def apply(cfg, dry_run=False):
         "iface": "",
         "mtu": 0,
         "bbr": False,
+        "cc": "",
     }
     if sys.platform != "linux":
         report["errors"].append("tuning is only available on Linux")
@@ -141,6 +158,19 @@ def apply(cfg, dry_run=False):
             report["skipped"].append("%s=%s" % (key, value))
 
     tuning = cfg.get("tuning", {}) or {}
+    if not dry_run and bbr:
+        # Verify the live setting.  A sandboxed service cannot always load
+        # the module on the first try, and then BBR stays off for good.
+        report["cc"] = _current_cc()
+        if report["cc"] != "bbr":
+            _load_bbr()
+            util.run(["sysctl", "-q", "-w", "net.core.default_qdisc=fq"], timeout=10)
+            util.run(["sysctl", "-q", "-w", "net.ipv4.tcp_congestion_control=bbr"], timeout=10)
+            report["cc"] = _current_cc()
+        if report["cc"] != "bbr":
+            report["errors"].append(
+                "tcp_congestion_control is %s, not bbr" % (report["cc"] or "unknown")
+            )
     target = tuning.get("probe_target") or (cfg.get("peer") or {}).get("addr", "")
     if target and tuning.get("mtu_auto", True):
         version = util.ip_version(target)
@@ -185,6 +215,8 @@ def summary(report):
     lines.append("  applied sysctl keys: %d" % len(report.get("sysctl") or []))
     if report.get("skipped"):
         lines.append("  skipped: %s" % ", ".join(report["skipped"]))
+    if report.get("cc"):
+        lines.append("  congestion control: %s" % report["cc"])
     if report.get("pmtu"):
         lines.append("  path MTU: %s" % report["pmtu"])
     if report.get("iface"):

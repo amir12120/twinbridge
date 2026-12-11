@@ -152,10 +152,11 @@ def entry(cfg):
             next_tune = now + max(5, int(tuning.get("interval_min", 60))) * 60
             report = tune.apply(cfg)
             util.log(
-                "hourly tuning: %d keys, bbr=%s, pmtu=%s, mtu=%s, errors=%d"
+                "hourly tuning: %d keys, bbr=%s, cc=%s, pmtu=%s, mtu=%s, errors=%d"
                 % (
                     len(report.get("sysctl") or []),
                     report.get("bbr"),
+                    report.get("cc") or "-",
                     report.get("pmtu") or "-",
                     report.get("mtu") or "-",
                     len(report.get("errors") or []),
@@ -198,10 +199,11 @@ def relay(cfg):
             next_tune = now + max(5, int(tuning.get("interval_min", 60))) * 60
             report = tune.apply(cfg)
             util.log(
-                "hourly tuning: %d keys, bbr=%s, pmtu=%s, errors=%d"
+                "hourly tuning: %d keys, bbr=%s, cc=%s, pmtu=%s, errors=%d"
                 % (
                     len(report.get("sysctl") or []),
                     report.get("bbr"),
+                    report.get("cc") or "-",
                     report.get("pmtu") or "-",
                     len(report.get("errors") or []),
                 )

@@ -829,7 +829,11 @@ def cmd_update(args):
             if (root / name).is_file():
                 shutil.copy2(str(root / name), str(util.OPT / name))
     cfg = load_cfg()
-    reload(cfg)
+    if service.available():
+        # Rewrite the unit too, so an update also gets new sandbox settings.
+        service.install()
+    else:
+        reload(cfg)
     print("Updated to %s. Service restarted." % tag)
     return 0
 

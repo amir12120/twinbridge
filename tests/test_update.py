@@ -43,7 +43,9 @@ class UpdateTests(test_cli.CliBase):
 
         with mock.patch.object(cli, "_download", side_effect=fake_download), mock.patch.object(
             cli.urllib.request, "urlopen", return_value=_Release()
-        ), mock.patch.object(cli, "reload", return_value=None):
+        ), mock.patch.object(cli, "reload", return_value=None), mock.patch.object(
+            cli.service, "available", return_value=False
+        ):
             result = cli.cmd_update(argparse.Namespace(force=False))
 
         self.assertEqual(result, 0)

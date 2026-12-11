@@ -31,8 +31,10 @@ ExecStart={python} -m tb daemon
 Restart=always
 RestartSec=3
 LimitNOFILE=1048576
-AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW CAP_NET_BIND_SERVICE
-CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW CAP_NET_BIND_SERVICE CAP_DAC_OVERRIDE
+# CAP_SYS_MODULE lets the hourly tuning load tcp_bbr, otherwise the
+# sandbox refuses modprobe and BBR never turns on.
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW CAP_NET_BIND_SERVICE CAP_SYS_MODULE
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW CAP_NET_BIND_SERVICE CAP_DAC_OVERRIDE CAP_SYS_MODULE
 TimeoutStopSec=20
 
 [Install]
