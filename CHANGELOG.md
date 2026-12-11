@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.5 - 2026-12-11
+
+* `amir update` now accepts the release bundle. The bundle has a `twinbridge-<version>` folder at the top, so the update stopped with "The release bundle is not valid".
+
 ## 1.0.4 - 2026-12-11
 
 * The interactive menu now lists its options. It only printed `0) Exit` since 1.0.0, so the tunnel, the ports and the other settings could not be reached from `amir` without arguments.

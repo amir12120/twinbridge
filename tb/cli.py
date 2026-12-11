@@ -820,7 +820,10 @@ def cmd_update(args):
             archive.extractall(Path(tmp) / "src")
         root = Path(tmp) / "src"
         if not (root / "tb" / "cli.py").is_file():
-            util.die("The release bundle is not valid.")
+            roots = [item for item in root.iterdir() if (item / "tb" / "cli.py").is_file()]
+            if len(roots) != 1:
+                util.die("The release bundle is not valid.")
+            root = roots[0]
         shutil.copytree(str(root / "tb"), str(util.OPT / "tb"), dirs_exist_ok=True)
         for name in ("install.sh", "VERSION", "README.md"):
             if (root / name).is_file():
