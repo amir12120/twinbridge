@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.4 - 2026-12-11
+
+* The interactive menu now lists its options. It only printed `0) Exit` since 1.0.0, so the tunnel, the ports and the other settings could not be reached from `amir` without arguments.
+
 ## 1.0.3 - 2026-12-10
 
 * New `amir start` and `amir stop` commands start and stop the tunnel service.

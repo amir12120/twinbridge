@@ -3,7 +3,7 @@
 set -euo pipefail
 
 REPO="${TB_REPO:-amir12120/twinbridge}"
-VERSION="${TB_VERSION:-v1.0.3}"
+VERSION="${TB_VERSION:-v1.0.4}"
 FRP_VERSION="${TB_FRP_VERSION:-0.72.0}"
 PREFIX="${TB_PREFIX:-/opt/twinbridge}"
 PACKAGE_URL="${TB_PACKAGE_URL:-}"

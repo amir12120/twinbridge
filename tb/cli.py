@@ -937,6 +937,8 @@ def menu():
         items.append(("10", "Backup or restore the configuration", lambda: _menu_backup(cfg)))
         items.append(("11", "Update from GitHub", lambda: cmd_update(argparse.Namespace(force=False))))
         items.append(("12", "Uninstall TwinBridge", lambda: cmd_uninstall(argparse.Namespace(yes=False))))
+        for key, label, _action in items:
+            print("  %s) %s" % (key, label))
         print("  0) Exit")
         choice = ask("Select", "0")
         if choice in ("0", "q", "exit"):
